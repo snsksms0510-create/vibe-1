@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ScholarSync - 논문 번역 및 요약</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              primary: '#2563eb', 
+              notion: {
+                bg: '#FFFFFF',
+                text: '#37352f', // Notion Default Text
+                gray: '#9B9A97',
+                lightgray: '#F7F7F5', // Table Header
+                border: '#E9E9E7',
+                blue: '#E7F3F8', // Callout Background
+              }
+            },
+            fontFamily: {
+              sans: ['ui-sans-serif', '-apple-system', 'BlinkMacSystemFont', "Segoe UI", 'Helvetica', "Apple Color Emoji", 'Arial', 'sans-serif', "Segoe UI Emoji", "Segoe UI Symbol"],
+            }
+          },
+        },
+      }
+    </script>
+    
+    <!-- PDF.js for parsing PDFs -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script>
+      // Configure PDF.js worker
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    </script>
+
+    <!-- Marked for Markdown to HTML -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    
+    <!-- DOMPurify for security -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.6/purify.min.js"></script>
+
+    <!-- html2pdf.js for generating PDFs -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+    <style>
+      /* --- Notion Style Override --- */
+      .notion-style {
+        font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, "Apple Color Emoji", Arial, sans-serif, "Segoe UI Emoji", "Segoe UI Symbol";
+        color: #37352f;
+        line-height: 1.5;
+        font-size: 16px;
+      }
+
+      /* Headings */
+      .notion-style h1 {
+        font-weight: 700;
+        font-size: 2.5em; /* ~40px */
+        margin-top: 2rem;
+        margin-bottom: 0.5rem;
+        line-height: 1.2;
+        letter-spacing: -0.01em;
+      }
+
+      .notion-style h2 {
+        font-weight: 600;
+        font-size: 1.5em; /* ~24px */
+        margin-top: 1.4em;
+        margin-bottom: 0.1em;
+        padding-bottom: 0.3em;
+        border-bottom: 1px solid #E9E9E7; /* Light gray underline */
+        letter-spacing: -0.01em;
+      }
+
+      .notion-style h3 {
+        font-weight: 600;
+        font-size: 1.25em; /* ~20px */
+        margin-top: 1em;
+        margin-bottom: 0.1em;
+      }
+
+      /* Paragraphs & Lists */
+      .notion-style p {
+        margin-bottom: 0.5rem;
+        min-height: 1.5rem;
+      }
+
+      .notion-style ul, .notion-style ol {
+        margin-top: 0.2rem;
+        margin-bottom: 0.2rem;
+        padding-left: 1.5rem;
+      }
+      
+      .notion-style ul li {
+        list-style-type: disc;
+        padding-left: 0.2rem;
+        margin-bottom: 0.1rem;
+      }
+
+      /* Bold & Strong */
+      .notion-style strong {
+        font-weight: 600;
+        color: inherit;
+      }
+
+      /* Tables (Notion Style) */
+      .notion-style table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 1rem;
+        margin-bottom: 1rem;
+        font-size: 14px;
+        border: 1px solid #E9E9E7;
+      }
+
+      .notion-style th {
+        background-color: #F7F7F5; /* Notion Table Header Gray */
+        font-weight: 600;
+        color: #37352f;
+        text-align: left;
+        padding: 8px 10px;
+        border: 1px solid #E9E9E7;
+      }
+
+      .notion-style td {
+        padding: 8px 10px;
+        border: 1px solid #E9E9E7;
+        color: #37352f;
+        vertical-align: top;
+      }
+
+      /* Blockquotes (Callouts) */
+      .notion-style blockquote {
+        border-left: 3px solid #37352f;
+        margin: 1rem 0;
+        padding-left: 1rem;
+        font-style: italic;
+        color: #5A5A55;
+      }
+
+      /* Print & PDF Specifics */
+      @media print {
+        @page { margin: 15mm; }
+        body * { visibility: hidden; }
+        #printable-area, #printable-area * { visibility: visible; }
+        #printable-area { 
+          position: absolute; 
+          left: 0; 
+          top: 0; 
+          width: 100%; 
+          padding: 0;
+        }
+      }
+
+      /* Ensure page breaks are handled gracefully */
+      .notion-style h1, .notion-style h2, .notion-style h3 { page-break-after: avoid; }
+      .notion-style table, .notion-style figure { page-break-inside: avoid; }
+      .notion-style p { page-break-inside: avoid; }
+    </style>
+  <script type="importmap">
+{
+  "imports": {
+    "@google/genai": "https://esm.sh/@google/genai@^1.34.0",
+    "react": "https://esm.sh/react@^19.2.3",
+    "react/": "https://esm.sh/react@^19.2.3/",
+    "react-dom/client": "https://esm.sh/react-dom@^19.2.3/client",
+    "react-dom/": "https://esm.sh/react-dom@^19.2.3/"
+  }
+}
+</script>
+<link rel="stylesheet" href="/index.css">
+</head>
+  <body class="bg-[#F7F7F5] min-h-screen text-[#37352f] font-sans">
+    <div id="root"></div>
+  <script type="module" src="/index.tsx"></script>
+</body>
+</html>
